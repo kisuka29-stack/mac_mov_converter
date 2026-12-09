@@ -17,7 +17,7 @@ public struct MediaInfo: Equatable, Sendable {
         public var codecName: String
 
         /// ffmpeg でデコードできないため、変換から外す音声コーデック（Apple 空間オーディオ）。
-        public static let undecodableCodecs: Set<String> = ["apac"]
+        public static let undecodableCodecs: Set<String> = ["apple_apac", "apac"]
         public var isDecodable: Bool { !Self.undecodableCodecs.contains(codecName) }
     }
 
