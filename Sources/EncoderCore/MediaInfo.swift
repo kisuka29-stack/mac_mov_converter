@@ -7,8 +7,19 @@ public struct MediaInfo: Equatable, Sendable {
     public var formatName: String?
     public var video: VideoStream?
     public var audioStreamCount: Int
+    /// 音声トラック（ffprobe の stream index 付き）
+    public var audioStreams: [AudioStream]
     /// DRM（WMDRM / PlayReady / FairPlay）で保護されているとみられる場合 true。
     public var isDRMProtected: Bool
+
+    public struct AudioStream: Equatable, Sendable {
+        public var index: Int
+        public var codecName: String
+
+        /// ffmpeg でデコードできないため、変換から外す音声コーデック（Apple 空間オーディオ）。
+        public static let undecodableCodecs: Set<String> = ["apac"]
+        public var isDecodable: Bool { !Self.undecodableCodecs.contains(codecName) }
+    }
 
     public struct VideoStream: Equatable, Sendable {
         public var codecName: String
@@ -31,7 +42,8 @@ public struct MediaInfo: Equatable, Sendable {
     }
 
     public init(duration: Double?, fileSize: Int64?, formatName: String?, video: VideoStream?,
-                audioStreamCount: Int, isDRMProtected: Bool) {
+                audioStreamCount: Int, isDRMProtected: Bool, audioStreams: [AudioStream] = []) {
+        self.audioStreams = audioStreams
         self.duration = duration
         self.fileSize = fileSize
         self.formatName = formatName
@@ -53,7 +65,8 @@ public enum MediaInfoParser {
         let videoStream = streams.first {
             $0.codec_type == "video" && ($0.disposition?.attached_pic ?? 0) == 0
         }
-        let audioCount = streams.filter { $0.codec_type == "audio" }.count
+        let audio = streams.filter { $0.codec_type == "audio" }
+            .map { MediaInfo.AudioStream(index: $0.index ?? 0, codecName: $0.codec_name ?? "unknown") }
 
         let video = videoStream.map { s in
             MediaInfo.VideoStream(
@@ -75,8 +88,9 @@ public enum MediaInfoParser {
             fileSize: probe.format?.size.flatMap(Int64.init),
             formatName: probe.format?.format_name,
             video: video,
-            audioStreamCount: audioCount,
-            isDRMProtected: detectDRM(streams: streams, stderr: stderr))
+            audioStreamCount: audio.count,
+            isDRMProtected: detectDRM(streams: streams, stderr: stderr),
+            audioStreams: audio)
     }
 
     /// ピクセルフォーマット名からビット深度を推定する（例：yuv422p10le → 10、p010le → 10）。
@@ -126,6 +140,7 @@ public enum MediaInfoParser {
     }
 
     struct ProbeStream: Decodable {
+        var index: Int?
         var codec_type: String?
         var codec_name: String?
         var codec_tag_string: String?

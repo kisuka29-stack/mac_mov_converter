@@ -19,9 +19,9 @@ public enum FFmpegCommandBuilder {
             "-nostdin",
             "-n",                       // 既存ファイルは絶対に上書きしない
             "-i", input.path,
-            // 映像はカバー画像を除く最初の 1 本、音声はすべて（無くてもよい）
+            // 映像はカバー画像を除く最初の 1 本
             "-map", "0:V:0",
-            "-map", "0:a?",
+        ] + audioMapArguments(media) + [
             // MP4 に入れられない字幕・データ（タイムコード等）は除外
             "-sn", "-dn",
             // 撮影日時などのメタデータを引き継ぐ
@@ -55,6 +55,16 @@ public enum FFmpegCommandBuilder {
         // 一時ファイル名（.part）でも MP4 として書き出す
         args += ["-f", "mp4", output.path]
         return args
+    }
+
+    /// 音声の選び方。デコードできる音声トラックをすべて使う。
+    /// 例：iPhone の MOV は AAC と Apple 空間オーディオ（apac）の 2 本があり、apac は変換から外す。
+    /// 情報が無いときは従来どおり「音声はすべて（無くてもよい）」。
+    static func audioMapArguments(_ media: MediaInfo?) -> [String] {
+        guard let media, !media.audioStreams.isEmpty else { return ["-map", "0:a?"] }
+        let decodable = media.audioStreams.filter(\.isDecodable)
+        if decodable.isEmpty { return ["-an"] }
+        return decodable.flatMap { ["-map", "0:\($0.index)"] }
     }
 
     static func videoQualityArguments(_ quality: VideoQuality) -> [String] {

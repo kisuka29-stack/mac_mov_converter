@@ -59,6 +59,41 @@ final class CommandBuilderTests: XCTestCase {
         XCTAssertFalse(even.contains("-vf"))
     }
 
+    func testSkipsUndecodableAudioTrack() {
+        var m = media()
+        m.audioStreams = [.init(index: 2, codecName: "aac"), .init(index: 3, codecName: "apac")]
+        let args = FFmpegCommandBuilder.arguments(input: input, output: output, preset: .standard, media: m)
+        XCTAssertTrue(args.contains(sequence: ["-map", "0:V:0", "-map", "0:2"]))
+        XCTAssertFalse(args.contains("0:3"))
+        XCTAssertFalse(args.contains("0:a?"))
+    }
+
+    func testNoDecodableAudioMeansNoAudio() {
+        var m = media()
+        m.audioStreams = [.init(index: 1, codecName: "apac")]
+        let args = FFmpegCommandBuilder.arguments(input: input, output: output, preset: .standard, media: m)
+        XCTAssertTrue(args.contains("-an"))
+    }
+
+    func testAudioMappingWithoutProbeFallsBack() {
+        let args = FFmpegCommandBuilder.arguments(input: input, output: output, preset: .standard, media: nil)
+        XCTAssertTrue(args.contains(sequence: ["-map", "0:a?"]))
+    }
+
+    func testParsesAudioStreamIndexAndCodec() throws {
+        let json = """
+        {"streams":[
+          {"index":0,"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"pix_fmt":"yuv420p"},
+          {"index":1,"codec_type":"audio","codec_name":"aac"},
+          {"index":2,"codec_type":"audio","codec_name":"apac"},
+          {"index":3,"codec_type":"data","codec_tag_string":"mebx"}
+        ],"format":{"duration":"10"}}
+        """
+        let info = try MediaInfoParser.parse(json: Data(json.utf8))
+        XCTAssertEqual(info.audioStreams.map(\.index), [1, 2])
+        XCTAssertEqual(info.audioStreams.filter(\.isDecodable).map(\.index), [1])
+    }
+
     func testShellQuote() {
         XCTAssertEqual(FFmpegCommandBuilder.shellQuote("abc.mp4"), "abc.mp4")
         XCTAssertEqual(FFmpegCommandBuilder.shellQuote("a b"), "'a b'")
