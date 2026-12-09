@@ -79,17 +79,20 @@ sigint.resume()
 
 let exitCode: Int32 = await {
     do {
-        if let caps = await FFmpegCapabilities.detect(tools: tools), !caps.supports(preset) {
-            throw EncodeError.encoderUnavailable(preset.encoder.ffmpegName)
+        if let caps = await FFmpegCapabilities.detect(tools: tools) {
+            if !caps.supports(preset) { throw EncodeError.encoderUnavailable(preset.encoder.ffmpegName) }
+            session.hardwareDecoding = caps.supportsVideoToolboxDecoding
         }
         let media = try await session.probe(input)
         print("入力: \(input.lastPathComponent)  \(media.video.map { "\($0.codecName) \($0.width)x\($0.height) \($0.bitDepth)bit" } ?? "")  長さ \(formatTime(media.duration))")
         print("プリセット: \(preset.name)  \(preset.summary)")
+        print("デコード: \(session.hardwareDecoding ? "GPU（VideoToolbox）" : "CPU")")
 
         if dryRun {
             let out = OutputNaming.outputURL(for: input, in: outputDirectory)
             let cmd = FFmpegCommandBuilder.arguments(input: input, output: out, preset: preset,
-                                                     media: media, reportProgress: false)
+                                                     media: media, reportProgress: false,
+                                                     hardwareDecoding: session.hardwareDecoding)
             print(FFmpegCommandBuilder.shellCommandLine(executable: tools.ffmpeg.path, arguments: cmd))
             return 0
         }

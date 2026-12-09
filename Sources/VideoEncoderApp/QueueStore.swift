@@ -243,6 +243,7 @@ final class QueueStore: ObservableObject {
         }
         isRunning = true
         let session = EncodeSession(tools: tools)
+        session.hardwareDecoding = capabilities?.supportsVideoToolboxDecoding ?? false
         self.session = session
         workerTask = Task { [weak self] in
             await self?.runQueue(session: session)

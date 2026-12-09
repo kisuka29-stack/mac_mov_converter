@@ -53,13 +53,19 @@ public struct FFmpegCapabilities: Equatable, Sendable {
     public var availableEncoders: Set<VideoEncoder>
     public var hasAAC: Bool
     public var versionLine: String
+    /// 使えるハードウェアデコード（`ffmpeg -hwaccels`）。例: videotoolbox
+    public var hwaccels: Set<String> = []
+
+    /// VideoToolbox（Apple Silicon のメディアエンジン）でデコードできるか
+    public var supportsVideoToolboxDecoding: Bool { hwaccels.contains("videotoolbox") }
 
     public func supports(_ preset: Preset) -> Bool {
         availableEncoders.contains(preset.encoder) && hasAAC
     }
 
     /// `ffmpeg -hide_banner -encoders` の出力を解析する。
-    public static func parse(encodersOutput: String, versionOutput: String) -> FFmpegCapabilities {
+    public static func parse(encodersOutput: String, versionOutput: String,
+                             hwaccelsOutput: String = "") -> FFmpegCapabilities {
         var names = Set<String>()
         for line in encodersOutput.split(separator: "\n") {
             // 例：" V....D libx264              libx264 H.264 / AVC ..."
@@ -68,8 +74,12 @@ public struct FFmpegCapabilities: Equatable, Sendable {
         }
         let encoders = Set(VideoEncoder.allCases.filter { names.contains($0.ffmpegName) })
         let version = versionOutput.split(separator: "\n").first.map(String.init) ?? ""
+        // 例: "Hardware acceleration methods:\nvideotoolbox\n"
+        let hw = Set(hwaccelsOutput.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasSuffix(":") })
         return FFmpegCapabilities(availableEncoders: encoders, hasAAC: names.contains("aac"),
-                                  versionLine: version)
+                                  versionLine: version, hwaccels: hw)
     }
 
     /// ffmpeg を実行して対応状況を調べる。
@@ -78,6 +88,8 @@ public struct FFmpegCapabilities: Equatable, Sendable {
               let version = try? await ProcessRunner.capture(tools.ffmpeg, ["-version"]) else {
             return nil
         }
-        return parse(encodersOutput: encoders.stdout, versionOutput: version.stdout)
+        let hwaccels = try? await ProcessRunner.capture(tools.ffmpeg, ["-hide_banner", "-hwaccels"])
+        return parse(encodersOutput: encoders.stdout, versionOutput: version.stdout,
+                     hwaccelsOutput: hwaccels?.stdout ?? "")
     }
 }

@@ -85,7 +85,8 @@ public extension Preset {
 
     static let all: [Preset] = [highQuality, standard, light, fastH264, fastHEVC]
 
-    static let defaultPreset = standard
+    /// 既定は「高速（H.264）」：GPU でデコード、メディアエンジン（VideoToolbox）でエンコード
+    static let defaultPreset = fastH264
 
     static func preset(id: String) -> Preset? {
         all.first { $0.id == id }

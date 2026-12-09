@@ -56,6 +56,8 @@ public enum EncodeError: LocalizedError, Equatable {
 /// 1 つのインスタンスで同時に変換するのは 1 ファイルまで。
 public final class EncodeSession: @unchecked Sendable {
     public let tools: FFmpegTools
+    /// GPU（VideoToolbox）でデコードするか。FFmpegCapabilities.supportsVideoToolboxDecoding を渡す
+    public var hardwareDecoding = false
 
     private let lock = NSLock()
     private var runner: ProcessRunner?
@@ -97,7 +99,8 @@ public final class EncodeSession: @unchecked Sendable {
                        onProgress: @escaping @Sendable (EncodeProgress) -> Void) async throws -> URL {
         let output = OutputNaming.outputURL(for: input, in: outputDirectory)
         let partial = OutputNaming.partialURL(for: output)
-        let args = FFmpegCommandBuilder.arguments(input: input, output: partial, preset: preset, media: media)
+        let args = FFmpegCommandBuilder.arguments(input: input, output: partial, preset: preset, media: media,
+                                                  hardwareDecoding: hardwareDecoding)
 
         let runner = ProcessRunner()
         setActive(runner: runner, partial: partial)

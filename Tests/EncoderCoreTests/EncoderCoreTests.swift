@@ -94,6 +94,21 @@ final class CommandBuilderTests: XCTestCase {
         XCTAssertEqual(info.audioStreams.filter(\.isDecodable).map(\.index), [1])
     }
 
+    func testHardwareDecoding() {
+        let on = FFmpegCommandBuilder.arguments(input: input, output: output, preset: .fastH264,
+                                                media: media(), hardwareDecoding: true)
+        XCTAssertTrue(on.contains(sequence: ["-hwaccel", "videotoolbox", "-i", input.path]))
+        let off = FFmpegCommandBuilder.arguments(input: input, output: output, preset: .fastH264, media: media())
+        XCTAssertFalse(off.contains("-hwaccel"))
+    }
+
+    func testParsesHwaccels() {
+        let caps = FFmpegCapabilities.parse(encodersOutput: "", versionOutput: "",
+                                            hwaccelsOutput: "Hardware acceleration methods:\nvideotoolbox\n\n")
+        XCTAssertTrue(caps.supportsVideoToolboxDecoding)
+        XCTAssertFalse(FFmpegCapabilities.parse(encodersOutput: "", versionOutput: "").supportsVideoToolboxDecoding)
+    }
+
     func testShellQuote() {
         XCTAssertEqual(FFmpegCommandBuilder.shellQuote("abc.mp4"), "abc.mp4")
         XCTAssertEqual(FFmpegCommandBuilder.shellQuote("a b"), "'a b'")
@@ -264,7 +279,7 @@ final class MiscTests: XCTestCase {
 
     func testPresetIDsUnique() {
         XCTAssertEqual(Set(Preset.all.map(\.id)).count, Preset.all.count)
-        XCTAssertEqual(Preset.defaultPreset.id, "standard")
+        XCTAssertEqual(Preset.defaultPreset.id, "fast-h264")
     }
 }
 

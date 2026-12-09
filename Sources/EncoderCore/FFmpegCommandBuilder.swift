@@ -13,11 +13,20 @@ public enum FFmpegCommandBuilder {
     ///   - reportProgress: `-progress pipe:1` を付けるか
     public static func arguments(input: URL, output: URL, preset: Preset,
                                  media: MediaInfo? = nil,
-                                 reportProgress: Bool = true) -> [String] {
+                                 reportProgress: Bool = true,
+                                 hardwareDecoding: Bool = false) -> [String] {
         var args: [String] = [
             "-hide_banner",
             "-nostdin",
             "-n",                       // 既存ファイルは絶対に上書きしない
+        ]
+        // 入力のデコードを GPU（VideoToolbox）で行い、CPU はエンコードに使う。
+        // 対応しないコーデック（WMV など）は ffmpeg が自動でソフトウェアデコードに切り替える。
+        // フレームはメインメモリに戻るので、フィルタや libx264/libx265 もそのまま使える。
+        if hardwareDecoding {
+            args += ["-hwaccel", "videotoolbox"]
+        }
+        args += [
             "-i", input.path,
             // 映像はカバー画像を除く最初の 1 本
             "-map", "0:V:0",

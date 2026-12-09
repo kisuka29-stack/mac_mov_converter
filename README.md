@@ -54,10 +54,14 @@ FFmpeg をアプリに同梱する場合は `--with-ffmpeg` を付ける（詳�
 | 名前 | 映像 | 音声 | 用途 |
 |---|---|---|---|
 | 高画質 | H.265 `libx265` CRF 20 / slow | AAC 256kbps | 保存用（容量を抑える） |
-| **標準（既定）** | H.264 `libx264` CRF 23 / medium | AAC 192kbps | 一般用途 |
+| 標準 | H.264 `libx264` CRF 23 / medium | AAC 192kbps | 一般用途 |
 | 軽量 | H.264 `libx264` CRF 28 / fast | AAC 128kbps | 共有・メール添付 |
-| 高速（H.264） | `h264_videotoolbox` `-q:v 65` | AAC 192kbps | 時間優先 |
+| **高速（H.264）（既定）** | `h264_videotoolbox` `-q:v 65` | AAC 192kbps | 時間優先 |
 | 高速（H.265） | `hevc_videotoolbox` `-q:v 60` | AAC 192kbps | 時間優先で容量を抑える |
+
+**CPU と GPU の併用**：ffmpeg が VideoToolbox に対応していれば、入力のデコードを GPU（`-hwaccel videotoolbox`）で行う。高速プリセットはエンコードもメディアエンジンで行い、ほかのプリセットはエンコードを CPU（libx264/libx265）で行う。GPU でデコードできない形式（WMV など）は自動で CPU デコードになる。
+
+音声は ffmpeg でデコードできるトラックだけを使う。iPhone の空間オーディオ（`apple_apac`）は除外し、通常の AAC 音声を出力する。
 
 VideoToolbox の品質値（`-q:v`）は初期値。実機でサンプルを変換して調整する（`Sources/EncoderCore/Preset.swift`）。
 
